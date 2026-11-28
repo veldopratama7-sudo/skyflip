@@ -519,10 +519,12 @@ try {
   await evaluate('localStorage.setItem("skyflip-best", "219"); localStorage.setItem("skyflip-score", "5280")');
   mkdirSync(SHOTS, { recursive: true });
   const shots = [];
-  for (const name of ['title', 'play', 'flipped', 'building']) {
-    await send('Page.navigate', { url: `${BASE}/?seed=7&shot=${name}` });
+  // Numbered names keep the title card first, and so the cover.
+  const scenes = [['1-title', 'title'], ['2-play', 'play'], ['3-flipped', 'flipped'], ['4-building', 'building']];
+  for (const [name, scene] of scenes) {
+    await send('Page.navigate', { url: `${BASE}/?seed=7&shot=${scene}` });
     await sleep(150);
-    await waitFor('window.__shotReady === true', 30000, `shot ${name}`);
+    await waitFor('window.__shotReady === true', 30000, `shot ${scene}`);
     await sleep(150);
     const info = await capture(join(SHOTS, `${name}.jpg`));
     shots.push({ name, ...info });

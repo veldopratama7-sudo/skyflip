@@ -950,6 +950,12 @@ function groundAt(x, z, from = HEIGHT - 1) {
   return null;
 }
 
+// The lowest block of a sky layer overhead: the canopy's underside.
+function ceilingAt(x, z, floor = 50, top = 80) {
+  for (let y = floor; y < top; y += 1) if (game.world.solid(x, y, z)) return y;
+  return null;
+}
+
 function idleSettle(seconds) {
   const ticks = Math.round(seconds / (1 / 60));
   const saved = { ...game.input };
@@ -977,23 +983,17 @@ function stageShot(name) {
   }
 
   if (name === 'play') {
+    // On the spawn isle's rim, looking down into the mirrored sky: the north
+    // island hangs upside down over the void, its trees pointing at nothing.
     const beacon = world.beacon;
-    player.spawn(world, { x: beacon.x + 12.5, y: 44.2, z: beacon.z + 2.5 }, -1);
-    const ground = groundAt(beacon.x + 12, beacon.z + 2) || world.spawn.y;
-    player.teleport({ x: beacon.x + 12.5, y: ground + 0.01, z: beacon.z + 2.5 }, -1);
-    player.yaw = -1.35;
-    player.pitch = -0.06;
-    // The flier's own trail: a short Anchorstone walk with two Lumen lamps,
-    // a Driftdust block and a dug shaft.
-    for (let i = 0; i < 7; i += 1) {
-      const x = beacon.x + 9 + i;
-      const z = beacon.z + 5;
-      if (!world.solid(x, ground - 1, z)) world.set(x, ground - 1, z, ANCHOR);
-    }
-    world.set(beacon.x + 9, ground, beacon.z + 5, LUMEN);
-    world.set(beacon.x + 15, ground, beacon.z + 5, LUMEN);
-    world.set(beacon.x + 7, ground - 1, beacon.z + 1, DRIFT);
-    for (let i = 0; i < 4; i += 1) if (world.solid(beacon.x + 16, ground - 1 - i, beacon.z + 6)) world.set(beacon.x + 16, ground - 1 - i, beacon.z + 6, AIR);
+    const px = beacon.x + 6.5;
+    const pz = beacon.z + 0.5;
+    // Read the isle's own surface, not the canopy roof far above it.
+    const ground = groundAt(Math.floor(px), Math.floor(pz), world.spawn.y + 2) || world.spawn.y;
+    player.spawn(world, { x: px, y: ground + 0.01, z: pz }, -1);
+    player.teleport({ x: px, y: ground + 0.01, z: pz }, -1);
+    player.yaw = -0.73;
+    player.pitch = -0.58;
     game.run.crystals = 3;
     game.run.score = 2570;
     game.run.time = 168;
@@ -1011,20 +1011,23 @@ function stageShot(name) {
   }
 
   if (name === 'flipped') {
-    // Standing on the canopy island's underside, the whole sky upside down.
-    const island = { x: 48, z: 48, low: 61 };
-    player.teleport({ x: island.x + 2.5, y: island.low - 1.74, z: island.z + 1.5 }, 1);
+    // Caught mid-flip on the canopy's underside: the sky rolls over, the
+    // ceiling underfoot slants across the frame and an island hangs above it.
+    const island = { x: 48, z: 48 };
+    const low = ceilingAt(island.x + 4, island.z + 2) ?? 61;
+    player.teleport({ x: island.x + 4.5, y: low - 1.74, z: island.z - 0.5 }, 1);
     player.onGround = true;
-    player.yaw = 0.5;
-    player.pitch = 0.05;
-    player.flipT = 0;
+    // The ceiling's Star Crystal (52, 61, 50) glows along the floor ahead.
+    player.yaw = Math.PI * 0.86;
+    player.pitch = -0.30;
+    player.flipT = 0.39;
     game.run.crystals = 5;
     game.run.score = 4310;
     game.run.time = 246;
     game.run.flips = 6;
     game.run.hearts = 2;
     game.run.slot = 2;
-    game.message = 'FEET ON THE CEILING';
+    game.message = 'THE SKY TURNS OVER';
     game.messageTime = 4;
     game.renderer.flush(world);
     game.paint();
@@ -1033,23 +1036,34 @@ function stageShot(name) {
     return;
   }
 
-  // building
-  const base = world.spawn;
-  player.spawn(world, { x: base.x - 2.5, y: base.y, z: base.z - 4.5 }, -1);
-  const ground = groundAt(Math.floor(base.x) - 2, Math.floor(base.z) - 4) || base.y;
-  player.teleport({ x: base.x - 2.5, y: ground + 0.01, z: base.z - 4.5 }, -1);
-  player.yaw = 0.9;
-  player.pitch = -0.12;
-  for (let i = 0; i < 4; i += 1) world.set(Math.floor(base.x) - 4 + i, ground, Math.floor(base.z) - 3, ANCHOR);
-  for (let i = 0; i < 3; i += 1) world.set(Math.floor(base.x) - 4, ground + i, Math.floor(base.z) - 3, ANCHOR);
-  world.set(Math.floor(base.x) - 3, ground, Math.floor(base.z) - 3, LUMEN);
-  world.set(Math.floor(base.x) - 3, ground + 1, Math.floor(base.z) - 2, LUMEN);
-  world.set(Math.floor(base.x) - 4, ground + 3, Math.floor(base.z) - 3, DRIFT);
+  // building: a low Anchorstone wall with Lumen lamps and Driftdust on top,
+  // seen head-on across the grass so the built blocks fill the frame.
+  const px = 48.5;
+  const pz = 38.5;
+  const ground = groundAt(Math.floor(px), Math.floor(pz)) || world.spawn.y;
+  player.spawn(world, { x: px, y: ground + 0.01, z: pz }, -1);
+  player.teleport({ x: px, y: ground + 0.01, z: pz }, -1);
+  player.yaw = Math.PI;
+  player.pitch = -0.02;
+  const wallX = Math.round(px) - 1;
+  const wallZ = Math.floor(pz) + 10;
+  for (let i = 0; i < 4; i += 1) {
+    for (let h = 0; h < 3; h += 1) {
+      if (i === 3 && h === 2) continue;
+      world.set(wallX + i, ground + h, wallZ, ANCHOR);
+    }
+  }
+  world.set(wallX + 1, ground, wallZ, LUMEN);
+  world.set(wallX + 2, ground + 1, wallZ, LUMEN);
+  world.set(wallX, ground + 3, wallZ, DRIFT);
+  world.set(wallX + 3, ground + 2, wallZ, DRIFT);
+  world.set(wallX + 3, ground, wallZ + 1, ANCHOR);
+  world.set(wallX + 3, ground + 1, wallZ + 1, ANCHOR);
   game.run.crystals = 2;
   game.run.score = 1490;
   game.run.time = 96;
   game.run.flips = 2;
-  game.run.slot = 0;
+  game.run.slot = 1;
   game.run.carried = { [GRASS]: 17, [ANCHOR]: 8, [DRIFT]: 14, [LUMEN]: 4 };
   idleSettle(0.3);
   game.renderer.flush(world);
